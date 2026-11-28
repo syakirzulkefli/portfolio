@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { safeAuthNext } from "../redirect";
 
 export const runtime = "edge";
 
@@ -121,7 +122,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const appOrigin = getAppOrigin(request);
   const provider = url.searchParams.get("provider") || "";
-  const next = url.searchParams.get("next") || "/notes";
+  const next = safeAuthNext(url.searchParams.get("next"));
 
   if (!allowedProviders.has(provider)) {
     return NextResponse.redirect(new URL("/login?error=provider", url));

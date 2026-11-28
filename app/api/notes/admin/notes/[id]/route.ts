@@ -145,6 +145,11 @@ export async function PATCH(
   const query = new URLSearchParams({
     id: `eq.${noteId}`,
   });
+  const expectedUpdatedAt = (body as { expected_updated_at?: unknown })?.expected_updated_at;
+  if (typeof expectedUpdatedAt === "string") {
+    query.set("updated_at", `eq.${expectedUpdatedAt}`);
+    query.set("deleted_at", "is.null");
+  }
 
   const result = await supabaseAdminRestRequest<AdminNoteRecord[]>(
     session,
@@ -164,6 +169,9 @@ export async function PATCH(
   }
 
   if (!Array.isArray(result.data) || result.data.length === 0) {
+    if (typeof expectedUpdatedAt === "string") {
+      return NextResponse.json({ ok: false, error: "note_changed" }, { status: 409 });
+    }
     return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
   }
 

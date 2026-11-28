@@ -1,10 +1,11 @@
-import { NextResponse } from "next/server";
 import {
   ensureOwnerAccess,
   getSupabaseConfig,
   setSessionCookies,
 } from "../../shared";
 import { isNotesOwnerEmail } from "../../owner";
+import { safeAuthNext } from "../../redirect";
+import { passwordReply, readPasswordBody } from "../request";
 
 export const runtime = "edge";
 
@@ -14,38 +15,34 @@ type SignInBody = {
   next?: string;
 };
 
-const sanitizeNext = (value: unknown) =>
-  typeof value === "string" && value.startsWith("/") ? value : "/notes";
-
 const asNonEmpty = (value: unknown) =>
   typeof value === "string" && value.trim() ? value.trim() : "";
 
 export async function POST(request: Request) {
+  let next = "/notes";
+  const fail = (error: string, status: number) => passwordReply(request, next, error, status);
   const config = getSupabaseConfig();
   if (!config) {
-    return NextResponse.json({ ok: false, error: "config" }, { status: 500 });
+    return fail("config", 500);
   }
 
   let body: SignInBody;
   try {
-    body = (await request.json()) as SignInBody;
+    body = await readPasswordBody(request) as SignInBody;
   } catch {
-    return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
+    return fail("invalid_json", 400);
   }
 
   const email = asNonEmpty(body.email).toLowerCase();
-  const password = asNonEmpty(body.password);
-  const next = sanitizeNext(body.next);
+  const password = typeof body.password === "string" ? body.password : "";
+  next = safeAuthNext(body.next);
 
   if (!email || !password) {
-    return NextResponse.json(
-      { ok: false, error: "missing_email_or_password" },
-      { status: 400 }
-    );
+    return fail("missing_email_or_password", 400);
   }
 
   if (!isNotesOwnerEmail(email)) {
-    return NextResponse.json({ ok: false, error: "owner_only" }, { status: 403 });
+    return fail("owner_only", 403);
   }
 
   let payload: unknown;
@@ -66,30 +63,16 @@ export async function POST(request: Request) {
 
     payload = await response.json();
     if (!response.ok) {
-      const message =
-        typeof payload === "object" &&
-        payload !== null &&
-        typeof (payload as { msg?: unknown }).msg === "string"
-          ? ((payload as { msg: string }).msg || "").toLowerCase()
-          : "";
-
-      if (message.includes("email not confirmed")) {
-        return NextResponse.json(
-          { ok: false, error: "email_not_verified" },
-          { status: 403 }
-        );
+      const details = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
+      const message = String(details.msg ?? details.message ?? details.error_description ?? "").toLowerCase();
+      if (message.includes("email not confirmed") || details.code === "email_not_confirmed" || details.error_code === "email_not_confirmed") {
+        return fail("email_not_verified", 403);
       }
-
-      return NextResponse.json(
-        { ok: false, error: "invalid_credentials" },
-        { status: 401 }
-      );
+      if (response.status >= 500) return fail("provider_unavailable", 503);
+      return fail(response.status === 429 ? "rate_limited" : "invalid_credentials", response.status === 429 ? 429 : 401);
     }
   } catch {
-    return NextResponse.json(
-      { ok: false, error: "provider_unavailable" },
-      { status: 503 }
-    );
+    return fail("provider_unavailable", 503);
   }
 
   const accessToken =
@@ -106,16 +89,16 @@ export async function POST(request: Request) {
       : "";
 
   if (!accessToken || !refreshToken) {
-    return NextResponse.json({ ok: false, error: "invalid_session" }, { status: 500 });
+    return fail("invalid_session", 500);
   }
 
   const access = await ensureOwnerAccess(config, accessToken);
   if (!access.ok) {
     const status = access.error === "unauthenticated" ? 401 : 403;
-    return NextResponse.json({ ok: false, error: access.error }, { status });
+    return fail(access.error, status);
   }
 
-  const response = NextResponse.json({ ok: true, next });
+  const response = passwordReply(request, next);
   setSessionCookies(response, accessToken, refreshToken);
   return response;
 }

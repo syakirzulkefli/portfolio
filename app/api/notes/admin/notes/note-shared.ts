@@ -174,8 +174,8 @@ export const normalizeCreatePayload = (
       sort_order: sortOrder,
       is_published: isPublished,
       content,
-      chapter_id: "",
-      chapter_title: "",
+      chapter_id: asStringOr(row.chapter_id, ""),
+      chapter_title: asStringOr(row.chapter_title, ""),
     },
   };
 };

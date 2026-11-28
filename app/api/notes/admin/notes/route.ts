@@ -119,20 +119,24 @@ export async function GET(request: Request) {
     query.append("order", "title.asc");
   }
 
-  const result = await supabaseAdminRestRequest<AdminNoteRecord[]>(
-    session,
-    "notes",
-    { method: "GET", query }
-  );
-
-  if (!result.ok) {
-    return NextResponse.json(
-      { ok: false, error: "notes_query_failed", details: result.error },
-      { status: result.status }
-    );
+  // Read every page rather than silently truncating the library at PostgREST's row cap.
+  const notes: AdminNoteRecord[] = [];
+  query.append("order", "id.asc");
+  query.set("limit", "500");
+  for (let offset = 0; ; offset += 500) {
+    query.set("offset", String(offset));
+    const result = await supabaseAdminRestRequest<AdminNoteRecord[]>(session, "notes", { method: "GET", query });
+    if (!result.ok) {
+      return NextResponse.json(
+        { ok: false, error: "notes_query_failed", details: result.error },
+        { status: result.status }
+      );
+    }
+    notes.push(...result.data);
+    if (result.data.length < 500) break;
   }
 
-  return NextResponse.json({ ok: true, notes: result.data });
+  return NextResponse.json({ ok: true, notes });
 }
 
 export async function POST(request: Request) {

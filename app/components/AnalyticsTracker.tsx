@@ -3,13 +3,12 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
-const sendTrackEvent = (payload: Record<string, string>) => {
+export const sendTrackEvent = (payload: Record<string, string>) => {
   const body = JSON.stringify(payload);
 
   if (typeof navigator !== "undefined" && "sendBeacon" in navigator) {
     const blob = new Blob([body], { type: "application/json" });
-    navigator.sendBeacon("/api/analytics", blob);
-    return;
+    try { if (navigator.sendBeacon("/api/analytics", blob)) return; } catch { /* Tracking must never interrupt the app. */ }
   }
 
   void fetch("/api/analytics", {
@@ -17,7 +16,7 @@ const sendTrackEvent = (payload: Record<string, string>) => {
     headers: { "content-type": "application/json" },
     body,
     keepalive: true,
-  });
+  }).catch(() => { /* Best-effort telemetry; offline use should remain quiet. */ });
 };
 
 export default function AnalyticsTracker() {
@@ -27,8 +26,10 @@ export default function AnalyticsTracker() {
     if (!pathname) return;
     const fullPath = pathname;
     const key = `pv:${pathname}`;
-    if (sessionStorage.getItem(key)) return;
-    sessionStorage.setItem(key, "1");
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+    } catch { /* Storage may be unavailable in private browsing. */ }
 
     sendTrackEvent({
       path: fullPath,

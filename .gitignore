@@ -40,3 +40,6 @@ next-env.d.ts
 
 # generated (local)
 /dist-notes-gen/
+
+# isolated production validation
+/.next-build-check/

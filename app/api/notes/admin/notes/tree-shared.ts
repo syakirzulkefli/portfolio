@@ -16,17 +16,18 @@ export type NoteIndexRow = {
   parent_id: string | null;
   domain: DomainId;
   section: SectionId;
+  deleted_at?: string | null;
 };
 
 export const fetchNoteIndex = async (session: SessionLike) => {
-  const query = new URLSearchParams({
-    select: "id,kind,parent_id,domain,section",
-  });
-
-  return supabaseAdminRestRequest<NoteIndexRow[]>(session, "notes", {
-    method: "GET",
-    query,
-  });
+  const rows: NoteIndexRow[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const query = new URLSearchParams({select:"id,kind,parent_id,domain,section,deleted_at",order:"id.asc",limit:"500",offset:String(offset)});
+    const result = await supabaseAdminRestRequest<NoteIndexRow[]>(session,"notes",{method:"GET",query});
+    if (!result.ok) return result;
+    rows.push(...result.data);
+    if (result.data.length < 500) return {ok:true as const,data:rows};
+  }
 };
 
 export const collectDescendantIds = (rows: NoteIndexRow[], rootId: string) => {
@@ -55,8 +56,6 @@ export const collectDescendantIds = (rows: NoteIndexRow[], rootId: string) => {
 export const validateParentSelection = ({
   rows,
   parentId,
-  domain,
-  section,
   selfId,
 }: {
   rows: NoteIndexRow[];
@@ -67,11 +66,9 @@ export const validateParentSelection = ({
 }): string | null => {
   if (!parentId) return null;
   const parent = rows.find((row) => row.id === parentId) ?? null;
-  if (!parent) return "parent_not_found";
+  if (!parent || parent.deleted_at) return "parent_not_found";
   if (parent.kind !== "folder") return "parent_must_be_folder";
-  if (parent.domain !== domain || parent.section !== section) {
-    return "parent_must_match_topic";
-  }
+  // Chapters organise notes independently of their original subject metadata.
   if (selfId && collectDescendantIds(rows, selfId).has(parentId)) {
     return "parent_cycle";
   }

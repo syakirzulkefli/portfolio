@@ -157,10 +157,10 @@ const highlightJava = (code: string): ReactNode => {
   );
 
   const classForType: Record<HighlightTokenType, string> = {
-    comment: "text-slate-400 italic",
-    string: "text-amber-300",
-    keyword: "text-sky-300 font-semibold",
-    number: "text-fuchsia-300",
+    comment: "text-[var(--note-syntax-comment)] italic",
+    string: "text-[var(--note-syntax-string)]",
+    keyword: "text-[var(--note-syntax-keyword)] font-semibold",
+    number: "text-[var(--note-syntax-number)]",
   };
 
   const nodes: Array<string | ReactElement> = [];

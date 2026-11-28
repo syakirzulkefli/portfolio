@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const isCloudflarePages = !!process.env.CF_PAGES;
 
 const nextConfig: NextConfig = {
+  // Isolate validation builds from an active local dev server.
+  distDir: process.env.NEXT_BUILD_DIR || ".next",
   images: {
     unoptimized: isCloudflarePages,
     remotePatterns: [

@@ -1,174 +1,60 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { safeAuthNext } from "../api/auth/redirect";
+import styles from "../notes/workspace/notebook.module.css";
 
-type LoginClientProps = {
-  next: string;
-  initialError: string | null;
-  initialAuthAvailable: boolean;
+type Props = { next: string; initialError: string | null; configured: boolean; mode: "signin" | "password"; ownerEmail: string | null; passwordUpdated: boolean };
+const errors: Record<string, string> = {
+  config: "Sign-in is not configured yet.", provider_unavailable: "Could not connect to sign-in. Please try again.", provider: "This sign-in provider is unavailable.",
+  cancelled: "Sign-in was cancelled.", oauth: "Sign-in could not finish. Please try again.", session: "Could not start your session. Please try again.",
+  owner_only: "Use your owner account to sign in.", forbidden: "This account does not have access to your notes.",
+  missing_email_or_password: "Enter your email and password.", invalid_credentials: "Email or password is incorrect. If you usually use Google or GitHub, choose Set or change password first.",
+  email_not_verified: "Verify your email before signing in.", invalid_json: "Could not read the form. Please try again.",
+  invalid_password: "Use a password with at least 8 characters.", password_mismatch: "The two passwords do not match.",
+  same_password: "Choose a different password.", reauthentication_needed: "Sign in with Google or GitHub again, then set your password.",
+  password_update_failed: "Could not save the password. Please try again.", unauthenticated: "Sign in with Google or GitHub to set your password.",
+  rate_limited: "Too many attempts. Wait a moment, then try again.", invalid_session: "Could not start your session. Please try again.", missing_config: "Sign-in is not configured yet.",
 };
 
-const iconButtonClass =
-  "inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/40 text-white/90 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/40";
-
-const GitHubIcon = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5">
-    <path
-      fill="currentColor"
-      d="M12 .5A11.5 11.5 0 0 0 .5 12.14c0 5.17 3.29 9.55 7.86 11.1.57.1.78-.25.78-.56v-2.16c-3.2.71-3.88-1.4-3.88-1.4-.52-1.36-1.29-1.72-1.29-1.72-1.05-.73.08-.71.08-.71 1.16.09 1.77 1.22 1.77 1.22 1.04 1.82 2.73 1.3 3.39.99.1-.78.4-1.3.73-1.6-2.56-.3-5.25-1.3-5.25-5.83 0-1.3.46-2.36 1.2-3.2-.12-.31-.52-1.56.11-3.24 0 0 .98-.32 3.2 1.22a10.96 10.96 0 0 1 5.84 0c2.22-1.54 3.2-1.22 3.2-1.22.63 1.68.23 2.93.11 3.24.75.84 1.2 1.9 1.2 3.2 0 4.54-2.7 5.52-5.26 5.82.41.37.79 1.09.79 2.2v3.27c0 .31.2.67.79.56a11.63 11.63 0 0 0 7.85-11.1A11.5 11.5 0 0 0 12 .5Z"
-    />
-  </svg>
-);
-
-const GoogleIcon = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5">
-    <path
-      fill="#EA4335"
-      d="M12 10.2v3.9h5.5a4.7 4.7 0 0 1-2 3.1l3.2 2.5c1.9-1.8 3-4.4 3-7.5 0-.7-.1-1.3-.2-2H12z"
-    />
-    <path
-      fill="#34A853"
-      d="M12 22c2.7 0 4.9-.9 6.5-2.4l-3.2-2.5c-.9.6-2 .9-3.3.9-2.5 0-4.6-1.7-5.3-4H3.4v2.6A10 10 0 0 0 12 22z"
-    />
-    <path
-      fill="#4A90E2"
-      d="M6.7 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.4A10 10 0 0 0 2 12c0 1.6.4 3.1 1.4 4.6L6.7 14z"
-    />
-    <path
-      fill="#FBBC05"
-      d="M12 5.9c1.5 0 2.8.5 3.9 1.5l2.9-2.9C16.8 2.7 14.6 2 12 2a10 10 0 0 0-8.6 5.4L6.7 10c.7-2.4 2.8-4.1 5.3-4.1z"
-    />
-  </svg>
-);
-
-type Feedback =
-  | { type: "error"; text: string }
-  | { type: "info"; text: string }
-  | null;
-
-const feedbackFromCode = (code: string | null): Feedback => {
-  if (!code) return null;
-  if (code === "config") {
-    return {
-      type: "error",
-      text: "Supabase is not configured. Set required env vars and restart the app.",
-    };
-  }
-  if (code === "provider_unavailable") {
-    return {
-      type: "error",
-      text: "Supabase auth is unreachable. Notes stay locked until the project URL works again.",
-    };
-  }
-  if (code === "provider") return { type: "error", text: "Unsupported login provider." };
-  if (code === "cancelled") return { type: "info", text: "Sign-in was cancelled." };
-  if (code === "oauth") return { type: "error", text: "OAuth callback failed. Try again." };
-  if (code === "session") {
-    return { type: "error", text: "Could not create login session. Try again." };
-  }
-  if (code === "owner_only") {
-    return {
-      type: "error",
-      text: "Only the site owner account can sign in to private notes.",
-    };
-  }
-  if (code === "forbidden") {
-    return {
-      type: "error",
-      text: "The owner account is not registered in the notes admin list yet.",
-    };
-  }
-  if (code === "missing_email_or_password") {
-    return { type: "error", text: "Email and password are required." };
-  }
-  if (code === "invalid_credentials") {
-    return { type: "error", text: "Invalid email or password." };
-  }
-  if (code === "email_not_verified") {
-    return {
-      type: "error",
-      text: "Email is not verified. Complete verification code step first.",
-    };
-  }
-  if (code === "request_failed") {
-    return { type: "error", text: "Request failed. Check your connection and try again." };
-  }
-  return { type: "error", text: "Action failed. Please try again." };
-};
-
-const sanitizeNext = (value: string) => (value.startsWith("/") ? value : "/notes");
-
-export default function LoginClient({
-  next,
-  initialError,
-  initialAuthAvailable,
-}: LoginClientProps) {
-  const safeNext = useMemo(() => sanitizeNext(next), [next]);
-  const [feedback] = useState<Feedback>(feedbackFromCode(initialError));
-
-  return (
-    <main className="min-h-[100dvh] overflow-y-auto bg-[#040608] px-4 py-4 text-white sm:px-6 sm:py-5">
-      <div className="mx-auto flex min-h-[calc(100dvh-2rem)] w-full items-center justify-center sm:min-h-[calc(100dvh-2.5rem)]">
-        <div className="w-full max-w-lg rounded-3xl border border-white/15 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02))] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.55)] sm:p-9">
-          <div className="space-y-8">
-            <header className="space-y-3">
-              <h1 className="text-2xl leading-tight font-semibold sm:text-[2rem]">
-                Locked. Personal use only.
-              </h1>
-            </header>
-
-            {feedback ? (
-              <p
-                className={[
-                  "rounded-xl px-3.5 py-2.5 text-sm leading-relaxed",
-                  feedback.type === "error"
-                    ? "border border-red-400/35 bg-red-500/15 text-red-100"
-                    : "border border-amber-300/30 bg-amber-400/10 text-amber-100",
-                ].join(" ")}
-              >
-                {feedback.text}
-              </p>
-            ) : null}
-
-            <section className="space-y-3 pt-1">
-              {initialAuthAvailable ? (
-                <>
-                  <p className="text-center text-sm text-white/45">Sign in with</p>
-                  <div className="flex items-center justify-center gap-4 sm:gap-5">
-                    <a
-                      href={`/api/auth/signin?provider=github&next=${encodeURIComponent(safeNext)}`}
-                      className={iconButtonClass}
-                      title="Sign in with Github"
-                      aria-label="Sign in with Github"
-                    >
-                      <GitHubIcon />
-                    </a>
-                    <a
-                      href={`/api/auth/signin?provider=google&next=${encodeURIComponent(safeNext)}`}
-                      className={iconButtonClass}
-                      title="Sign in with Google"
-                      aria-label="Sign in with Google"
-                    >
-                      <GoogleIcon />
-                    </a>
-                  </div>
-                </>
-              ) : (
-                <p className="rounded-xl border border-amber-300/30 bg-amber-400/10 px-3.5 py-3 text-center text-sm leading-relaxed text-amber-100">
-                  Login is disabled because the configured Supabase project is unreachable.
-                </p>
-              )}
-            </section>
-
-            <footer className="border-t border-white/10 pt-5 text-xs text-white/60">
-              <Link href="/notes" className="underline underline-offset-4 hover:text-white">
-                Back to notes
-              </Link>
-            </footer>
-          </div>
-        </div>
+export default function LoginClient({ next, initialError, configured, mode, ownerEmail, passwordUpdated }: Props) {
+  const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(()=>{const reset=()=>setBusy(false);window.addEventListener("pageshow",reset);return()=>window.removeEventListener("pageshow",reset);},[]);
+  const safeNext = safeAuthNext(next);
+  const settingPassword = mode === "password";
+  const setupUrl = `/login?mode=password&next=${encodeURIComponent(safeNext)}`;
+  const destination = settingPassword ? setupUrl : safeNext;
+  const needsSSO = settingPassword && (!ownerEmail || initialError === "reauthentication_needed" || initialError === "unauthenticated");
+  const canShowForm = configured && (!settingPassword || (!!ownerEmail && !needsSSO));
+  return <div className={`${styles.notebook} ${styles.authPage}`} data-theme="light"><main className={styles.gate}>
+    <section className={`${styles.gateCard} ${styles.loginCard}`}>
+      <Link href="/" prefetch={false} className={styles.brand}>syakir</Link>
+      <h1>{settingPassword ? "Set password" : "Sign in"}</h1>
+      <p>{settingPassword ? ownerEmail ? "Add a password to your existing notes account." : "Continue with Google or GitHub once to set a password for your existing account." : "Use your owner email and password."}</p>
+      {!configured && <p className={styles.authFeedback} role="alert">Sign-in is not configured yet.</p>}
+      {initialError && <p className={styles.authFeedback} role="alert">{errors[initialError] ?? "Sign-in failed. Please try again."}</p>}
+      {passwordUpdated && <p className={styles.authFeedback} role="status">Password saved. You can now sign in with your email and password.</p>}
+      {canShowForm && <form className={styles.loginForm} action={settingPassword ? "/api/auth/password/update" : "/api/auth/password/signin"} method="post" autoComplete="on" onSubmit={()=>setBusy(true)}>
+        <input type="hidden" name="next" value={safeNext}/>
+        <label htmlFor="login-email">Email</label>
+        <input id="login-email" name="email" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required defaultValue={settingPassword ? ownerEmail ?? "" : ""} readOnly={settingPassword}/>
+        <label htmlFor="login-password">{settingPassword ? "New password" : "Password"}</label>
+        <div className={styles.passwordInput}><input id="login-password" name="password" type={showPassword ? "text" : "password"} autoComplete={settingPassword ? "new-password" : "current-password"} required minLength={settingPassword ? 8 : undefined}/>
+          <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={()=>setShowPassword(!showPassword)}>{showPassword ? "Hide" : "Show"}</button></div>
+        {settingPassword && <><label htmlFor="confirm-password">Confirm password</label><input id="confirm-password" name="confirmPassword" type={showPassword ? "text" : "password"} autoComplete="new-password" required minLength={8}/></>}
+        <button type="submit" className={styles.authSubmit} disabled={busy}>{busy ? settingPassword ? "Saving…" : "Signing in…" : settingPassword ? "Save password" : "Sign in"}</button>
+      </form>}
+      {configured && (!settingPassword || needsSSO) && <>
+        {!settingPassword && <div className={styles.authDivider}>or</div>}
+        <a href={`/api/auth/signin?provider=google&next=${encodeURIComponent(destination)}`}>Continue with Google</a>
+        <a href={`/api/auth/signin?provider=github&next=${encodeURIComponent(destination)}`}>Continue with GitHub</a>
+      </>}
+      <div className={styles.authLinks}>
+        {settingPassword ? <Link href={`/login?next=${encodeURIComponent(safeNext)}`} prefetch={false}>Back to sign in</Link> : <Link href={setupUrl} prefetch={false}>Set or change password</Link>}
+        <Link href={safeNext} prefetch={false}>Back to notes</Link>
       </div>
-    </main>
-  );
+    </section>
+  </main></div>;
 }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { sectionLabelForId, type DomainId, type NoteKind, type SectionId } from "./data";
-import type { AdminNoteRecord } from "./AdminNoteDrawer";
+import type { AdminNoteRecord } from "../api/notes/admin/notes/note-shared";
 
 type TrashNote = {
   id: string;

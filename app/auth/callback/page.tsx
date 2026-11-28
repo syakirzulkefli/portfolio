@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { safeAuthNext } from "../../api/auth/redirect";
+import styles from "../../notes/workspace/notebook.module.css";
 
 type SessionPayload = {
   access_token: string;
@@ -20,7 +22,8 @@ export default function AuthCallbackPage() {
     const accessToken = fragment.get("access_token");
     const refreshToken = fragment.get("refresh_token");
     const nextParam = query.get("next") || "/notes";
-    const next = nextParam.startsWith("/") ? nextParam : "/notes";
+    const next = safeAuthNext(nextParam);
+    const fail = (error: string) => router.replace(`/login?error=${encodeURIComponent(error)}&next=${encodeURIComponent(next)}`);
     const oauthError = query.get("error") || fragment.get("error");
     const oauthErrorDescription =
       query.get("error_description") || fragment.get("error_description");
@@ -33,12 +36,12 @@ export default function AuthCallbackPage() {
         normalizedError.includes("cancel") ||
         normalizedDescription.includes("cancel") ||
         normalizedDescription.includes("denied");
-      router.replace(`/login?error=${isCancelled ? "cancelled" : "oauth"}`);
+      fail(isCancelled ? "cancelled" : "oauth");
       return;
     }
 
     if (!accessToken || !refreshToken) {
-      router.replace("/login?error=oauth");
+      fail("oauth");
       return;
     }
 
@@ -59,29 +62,27 @@ export default function AuthCallbackPage() {
         }
         const body = (await res.json().catch(() => ({}))) as { error?: string };
         if (body.error === "owner_only") {
-          router.replace("/login?error=owner_only");
+          fail("owner_only");
           return;
         }
         if (body.error === "forbidden") {
-          router.replace("/login?error=forbidden");
+          fail("forbidden");
           return;
         }
         if (body.error === "config") {
-          router.replace("/login?error=config");
+          fail("config");
           return;
         }
-        router.replace("/login?error=session");
+        fail("session");
       })
       .catch(() => {
-        router.replace("/login?error=session");
+        fail("session");
       });
   }, [router]);
 
   return (
-    <main className="min-h-screen bg-black px-6 py-16 text-white">
-      <div className="mx-auto w-full max-w-md rounded-2xl border border-white/15 bg-white/5 p-6">
-        <p className="text-sm text-white/80">Finalizing sign-in...</p>
-      </div>
-    </main>
+    <div className={`${styles.notebook} ${styles.authPage}`} data-theme="light"><main className={styles.gate}><section className={styles.gateCard}>
+      <h1>Signing in</h1><p role="status">Opening your notes…</p>
+    </section></main></div>
   );
 }
