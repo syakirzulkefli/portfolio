@@ -56,10 +56,12 @@ Bootstrap your admin account:
 
 ### Email and password sign-in
 
-The gate's Sign in with email link opens `/login` in the same light appearance as Notes.
+Signed-out visits to `/notes` go straight to `/login`, preserving the requested note and filters.
 It uses a native POST form with username/current-password autocomplete so browser password
 managers can recognise it. Google and GitHub remain available. The existing owner-email
 allowlist and admin/RLS checks apply to both methods.
+
+See `docs/security-review.md` for the latest security checks and remaining production work.
 
 For an existing SSO account, choose Set or change password on the login page, or Set password
 under the notebook's workspace options. A signed-out owner signs in once with their existing

@@ -11,18 +11,29 @@
   },
   "dependencies": {
     "@mdx-js/mdx": "^3.1.1",
-    "@tiptap/extension-highlight": "^3.22.3",
-    "@tiptap/extension-image": "^3.22.3",
-    "@tiptap/extension-link": "^3.22.3",
-    "@tiptap/pm": "^3.22.3",
-    "@tiptap/react": "^3.22.3",
-    "@tiptap/starter-kit": "^3.22.3",
-    "next": "15.5.2",
-    "react": "19.1.0",
-    "react-dom": "19.1.0",
+    "@tiptap/core": "^3.35.1",
+    "@tiptap/extension-highlight": "^3.35.1",
+    "@tiptap/extension-image": "^3.35.1",
+    "@tiptap/extension-link": "^3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/react": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
+    "hast-util-from-html": "^2.1.0",
+    "hast-util-sanitize": "^5.0.2",
+    "hast-util-to-html": "^9.0.7",
+    "next": "^15.5.29",
+    "react": "^19.1.10",
+    "react-dom": "^19.1.10",
     "react-fast-marquee": "^1.6.5",
     "rehype-stringify": "^10.0.1",
     "remark-gfm": "^4.0.1"
+  },
+  "overrides": {
+    "postcss": "^8.5.34",
+    "sharp": "^0.35.6",
+    "@cloudflare/next-on-pages": {
+      "next": "$next"
+    }
   },
   "devDependencies": {
     "@cloudflare/next-on-pages": "^1.13.16",
@@ -32,7 +43,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "15.5.2",
+    "eslint-config-next": "^15.5.29",
     "tailwindcss": "^4",
     "typescript": "^5",
     "wrangler": "^4.57.0"

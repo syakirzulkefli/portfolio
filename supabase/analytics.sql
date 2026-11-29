@@ -18,3 +18,7 @@ create index if not exists visits_created_at_idx on public.visits (created_at de
 create index if not exists visits_path_idx on public.visits (path);
 create index if not exists visits_ip_hash_idx on public.visits (ip_hash);
 
+-- Visitor metadata is private. Only the server service role writes analytics.
+alter table public.visits enable row level security;
+revoke all on public.visits from anon, public;
+

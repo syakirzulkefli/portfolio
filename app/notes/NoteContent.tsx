@@ -2,6 +2,7 @@
 
 import MdxPreviewClient from "./mdx/MdxPreviewClient";
 import { isRichHtmlContent } from "./content-format";
+import { sanitizeNoteHtml } from "./sanitize-html";
 
 const cx = (...parts: Array<string | false | null | undefined>) =>
   parts.filter(Boolean).join(" ");
@@ -244,7 +245,7 @@ function RichHtmlContent({ source }: { source: string }) {
         "[&_code]:rounded [&_code]:border [&_code]:border-[var(--note-inline-code-border)] [&_code]:bg-[var(--note-inline-code-bg)] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.95em] [&_code]:text-[var(--note-inline-code-text)]",
         "[&_pre_code]:border-0 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-inherit"
       )}
-      dangerouslySetInnerHTML={{ __html: highlightRichCodeBlocks(source) }}
+      dangerouslySetInnerHTML={{ __html: highlightRichCodeBlocks(sanitizeNoteHtml(source)) }}
     />
   );
 }
