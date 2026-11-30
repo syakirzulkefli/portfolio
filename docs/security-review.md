@@ -51,7 +51,7 @@ penetration test or a guarantee against compromise. No production records were c
   the table actually contains records. The unauthenticated notes admin API returned 401.
 - Requests for `.env`, `.env.local` and `.git/config` on the public site returned 404. No secret
   key files are tracked by Git. These checks do not prove no historical disclosure occurred.
-- 68 automated tests passed, including login redirects, owner controls, password setup, HTML
+- 70 automated tests passed, including login redirects, owner controls, password setup, HTML
   sanitization, cross-origin rejection and image proxy restrictions. TypeScript checking passed.
 - `npm audit --omit=dev` reported zero known advisories after installation. Build tooling is
   counted separately above.
@@ -62,3 +62,14 @@ penetration test or a guarantee against compromise. No production records were c
 - Local HTTP verification confirmed `/notes?tab=pinned` redirects to the credential form with
   its destination preserved; the login returns 200 and private responses include the new headers.
 - No password was entered or changed during verification. No notes were edited or deleted.
+
+## Login form regression correction
+
+The initial `no-referrer` policy caused native password forms to submit `Origin: null`,
+which the middleware correctly rejected. Private routes now use `same-origin`, preserving
+the form origin while withholding note URLs from external sites. See the
+[browser policy behavior](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy#effect_on_the_origin_header).
+Null and foreign origins remain blocked; rejected native password forms return to a refreshed
+login screen instead of displaying raw JSON. Local HTTP checks confirmed the updated header,
+an accepted same-origin empty-field submission, and safe null-origin recovery. Authentication
+success is covered by mocked-provider tests; a real password login was not performed.

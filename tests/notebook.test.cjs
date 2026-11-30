@@ -37,6 +37,23 @@ test('title comes from first nonempty line and supports fenced code', () => {
   assert.equal(model.titleFromContent(''), 'Untitled note');
   assert.equal(model.titleFromContent('```javascript\nconst x = 2;'), 'javascript');
 });
+test('title-free notes do not repeat their opening line in the list preview', () => {
+  const content='when i add notes without header sdadsda';
+  const entry=note('plain',{title:'when i add notes without header',content});
+  const before=JSON.stringify(entry);
+  assert.equal(model.notePreview(entry),'');
+  assert.equal(model.notePreview({...entry,content:content+'\n\nThe next thought.'}),'The next thought.');
+  const long='A long opening line '.repeat(12);
+  assert.equal(model.notePreview({...entry,title:model.titleFromContent(long),content:long}),'');
+  assert.equal(JSON.stringify(entry),before);
+});
+test('previews retain independent titles and handle Markdown headings and legacy HTML', () => {
+  assert.equal(model.notePreview(note('custom',{title:'Study plan',content:'Read about Java collections.'})),'Read about Java collections.');
+  assert.equal(model.notePreview(note('heading',{title:'Java',content:'# Java\n\nLearn collections.'})),'Learn collections.');
+  assert.equal(model.notePreview(note('prefix',{title:'Java',content:'JavaScript is different.'})),'JavaScript is different.');
+  assert.equal(model.notePreview(note('html',{tags:[],title:'Java & SQL',content:'<h2>Java &amp; SQL</h2><p>Practice queries.</p>'})),'Practice queries.');
+  assert.equal(model.notePreview(note('empty',{title:'Untitled note',content:''})),'');
+});
 test('search spans all domains and includes previously archived notes', () => {
   const rows = [note('code', { domain: 'software', content: 'const greeting = "hello";', tags: ['javascript'] }), note('life', { content: 'hello', tags: [model.ARCHIVE] })];
   assert.deepEqual(model.filterEntries(rows, 'notes', 'hello javascript').map(n => n.id), ['code']);
@@ -139,6 +156,43 @@ test('capture saves Markdown and derives a title without metadata entry', async 
   assert.equal(book.state, 'saved');
   assert.equal(h.storage.has('notebook:owner:draft'), false);
   assert.equal(h.writes.length, 1);
+});
+test('note creation, autosave updates and reopening preserve document whitespace exactly', async () => {
+  let stored;
+  const backend={
+    getAdminSession:async()=>({ok:true}),
+    supabaseAdminRestRequest:async(_session,_table,{method,body})=>{
+      if(method==='POST') stored=body[0];
+      if(method==='PATCH') stored={...stored,...body};
+      return {ok:true,data:stored?[stored]:[]};
+    },
+  };
+  const overrides={
+    '../../../../notes/admin/supabase.server':backend,
+    '../../../../../notes/admin/supabase.server':backend,
+  };
+  const collection=load('app/api/notes/admin/notes/route.ts',overrides);
+  const detail=load('app/api/notes/admin/notes/[id]/route.ts',overrides);
+  const entry=note('spacing-note',{title:'Demara',content:'\n\n  KWSP – MYR1064.65  \n\t\n'});
+  const url='https://example.com/api/notes/admin/notes';
+  const params={params:Promise.resolve({id:entry.id})};
+  const request=(method,body)=>new Request(`${url}/${entry.id}`,{method,headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+  const created=await collection.POST(request('POST',entry));
+  assert.equal(created.status,201);assert.equal((await created.json()).note.content,entry.content);
+  for(const content of ['\n\n\n  KWSP – MYR1064.65  \n\t\n','  \t\n\n','\n```java\n    run();\n```\n\n','\n<p>Legacy HTML</p>\n\n']) {
+    const saved=await detail.PATCH(request('PATCH',{...entry,content}),params);
+    assert.equal(saved.status,200);assert.equal((await saved.json()).note.content,content);
+    const reopened=await detail.GET(new Request(`${url}/${entry.id}`),params);
+    assert.equal((await reopened.json()).note.content,content);
+  }
+});
+test('preserving document whitespace retains metadata validation and empty-content defaults',()=>{
+  const {normalizeCreatePayload}=load('app/api/notes/admin/notes/note-shared.ts');
+  const entry=note('spacing-note',{title:'  Valid title  ',content:'\n\nText  \n'});
+  const normalized=normalizeCreatePayload(entry);
+  assert.equal(normalized.ok,true);assert.equal(normalized.value.title,'Valid title');assert.equal(normalized.value.content,entry.content);
+  for(const content of [undefined,null,{},123])assert.equal(normalizeCreatePayload({...entry,content}).value.content,'');
+  assert.equal(normalizeCreatePayload({...entry,kind:'folder'}).value.content,'');
 });
 test('failed save retains device draft and retry syncs it exactly once', async () => {
   const h = notebookHarness(); let book = h.render(); await book.load(); await book.create(); book = h.render();

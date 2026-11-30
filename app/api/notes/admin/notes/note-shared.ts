@@ -155,7 +155,9 @@ export const normalizeCreatePayload = (
   const pinned = asBoolean(row.pinned, false);
   const sortOrder = asInteger(row.sort_order, 0);
   const isPublished = asBoolean(row.is_published, false);
-  const content = kind === "folder" ? "" : asStringOr(row.content, "");
+  // Whitespace is part of the document (blank lines, code indentation, Markdown breaks).
+  // Trimming here makes the editor jump when autosave replaces its value with the response.
+  const content = kind === "note" && typeof row.content === "string" ? row.content : "";
 
   return {
     ok: true,

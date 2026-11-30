@@ -33,6 +33,21 @@ export const searchableText = (source: string) => {
 };
 export const isHtmlNote = (note: Entry) => !note.tags.includes(`${META}markdown`) && /<(p|div|h[1-6]|ul|ol|li|blockquote|pre|code|img|figure|br|strong|em|a|mark|span)(\s|>)/i.test(note.content);
 
+// The opening line can label a title-free note without repeating it in the preview.
+// This is presentation only: never remove that line from the saved content.
+export function notePreview(note: Entry): string {
+  const source = isHtmlNote(note)
+    ? note.content.replace(/<br\b[^>]*>|<\/(?:p|div|h[1-6]|li|pre|blockquote)>/gi, "\n")
+    : note.content;
+  const plain = (text: string) => searchableText(text).replace(/\s+/g, " ").trim();
+  const lines = source.split(/\r?\n/).map(plain).filter(Boolean);
+  const title = plain(note.title);
+  const first = lines[0] ?? "";
+  const repeatsTitle = title && (first === title || first.startsWith(`${title} `) ||
+    (!isHtmlNote(note) && note.title === titleFromContent(note.content)));
+  return (repeatsTitle ? lines.slice(1) : lines).join(" ").slice(0, 135);
+}
+
 export function folderPath(note: Entry, folders: Entry[]) {
   const parents = new Map(folders.map((folder) => [folder.id, folder]));
   const visited = new Set<string>();

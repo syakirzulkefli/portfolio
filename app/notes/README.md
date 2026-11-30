@@ -91,6 +91,11 @@ picker. Links use stable record IDs and open in the current workspace without a 
 Random selection excludes folders and deleted records and avoids the current note when
 another eligible note exists. Pinned random selection stays within pinned notes.
 
+Writing without a separate title uses the first nonempty line as the automatic title.
+In the list, an opening line already represented by the title is omitted from the preview;
+the preview starts with the following line. A single-line note therefore appears once.
+Independent custom titles retain a normal body preview. This display rule never trims saved content.
+
 While browsing, search filters the current All notes, Pinned, or folder scope. Inside a
 note it becomes Find in this note, keeping the note and URL open while highlighting
 rendered text, including code. Match counts, previous/next buttons, Enter/Shift+Enter,
@@ -136,6 +141,8 @@ and random selection still use the whole loaded library. The list API reads 500-
 to avoid the default Supabase result cap. Existing owner checks and RLS are unchanged.
 
 Autosave uses serialized writes, recovery on reconnect, and `expected_updated_at` on PATCH.
+Note bodies are saved verbatim, including leading blank lines, indentation and trailing spaces;
+create/update validation trims metadata only, so autosave cannot collapse document spacing.
 Stale saves return HTTP 409. Navigation flushes pending changes before switching notes.
 One draft and up to 20 previous content versions across the notebook are stored locally,
 scoped by user UUID. On reload, meaningful unsaved writing appears as a separate

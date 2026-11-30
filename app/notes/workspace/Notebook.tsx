@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useNotebook } from "./useNotebook";
-import { type Entry, META, filterEntries, folderPath, insertNoteLink, isHtmlNote, isInFolder, localDate, randomEntry, searchableText } from "./model";
+import { type Entry, META, filterEntries, folderPath, insertNoteLink, isHtmlNote, isInFolder, localDate, notePreview, randomEntry, searchableText } from "./model";
 import type { LegacyEditorHandle } from "./LegacyEditor";
 import NoteReader from "./NoteReader";
 import ChapterDialog, { type ChapterAction } from "./ChapterDialog";
@@ -246,11 +246,11 @@ export default function Notebook({ userId, initialNoteId }: { userId: string; in
     {!folders.length && <p>No folders yet.</p>}
   </div>;
   const renderList = (notes: Entry[], empty: string) => notes.length ? <div className={styles.noteList}>
-    {notes.map((note) => <div className={styles.selectableRow} key={note.id}>{selectMode && <input type="checkbox" aria-label={`Select ${note.title}`} checked={selectedIds.has(note.id)} onChange={event=>setSelectedIds(previous=>{const next=new Set(previous);if(event.target.checked)next.add(note.id);else next.delete(note.id);return next;})}/>}<button className={styles.noteRow} key={note.id} onClick={() => void open(note)}>
+    {notes.map((note) => { const excerpt = notePreview(note); return <div className={styles.selectableRow} key={note.id}>{selectMode && <input type="checkbox" aria-label={`Select ${note.title}`} checked={selectedIds.has(note.id)} onChange={event=>setSelectedIds(previous=>{const next=new Set(previous);if(event.target.checked)next.add(note.id);else next.delete(note.id);return next;})}/>}<button className={styles.noteRow} key={note.id} onClick={() => void open(note)}>
       <span className={styles.noteRowIcon}><Icon name={note.pinned ? "pinned" : "notes"} /></span>
-      <span className={styles.noteRowBody}><strong>{note.title}</strong><span>{searchableText(note.content).replace(/\s+/g, " ").slice(0, 135)}</span>{note.parent_id && <small>{folderPath(note, folders)}</small>}</span>
+      <span className={styles.noteRowBody}><strong>{note.title}</strong>{excerpt && <span>{excerpt}</span>}{note.parent_id && <small>{folderPath(note, folders)}</small>}</span>
       <span className={styles.noteDate}>{note.updated_at ? new Date(note.updated_at).toLocaleDateString("en-MY", { day: "numeric", month: "short" }) : ""}</span>
-    </button></div>)}
+    </button></div>; })}
   </div> : <div className={styles.empty}><Icon name={query ? "search" : "notes"} /><h3>{empty}</h3></div>;
 
   return <div className={styles.notebook} data-theme={dark ? "dark" : "light"}>

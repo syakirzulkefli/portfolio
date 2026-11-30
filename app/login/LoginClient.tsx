@@ -7,6 +7,7 @@ import styles from "../notes/workspace/notebook.module.css";
 
 type Props = { next: string; initialError: string | null; configured: boolean; mode: "signin" | "password"; ownerEmail: string | null; passwordUpdated: boolean };
 const errors: Record<string, string> = {
+  forbidden_origin: "Please sign in again using this refreshed page.",
   config: "Sign-in is not configured yet.", provider_unavailable: "Could not connect to sign-in. Please try again.", provider: "This sign-in provider is unavailable.",
   cancelled: "Sign-in was cancelled.", oauth: "Sign-in could not finish. Please try again.", session: "Could not start your session. Please try again.",
   owner_only: "Use your owner account to sign in.", forbidden: "This account does not have access to your notes.",

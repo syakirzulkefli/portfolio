@@ -44,7 +44,27 @@ test('note images allow raster data and block HTML or SVG data URLs',()=>{
 const {NextRequest}=require('next/server');
 test('private routes have no-store, clickjacking and referrer protections',()=>{
  const {middleware}=load('middleware.ts');const response=middleware(new NextRequest('https://example.com/notes'));
- assert.equal(response.headers.get('cache-control'),'private, no-store');assert.equal(response.headers.get('x-frame-options'),'DENY');assert.equal(response.headers.get('x-content-type-options'),'nosniff');assert.equal(response.headers.get('referrer-policy'),'no-referrer');assert.match(response.headers.get('content-security-policy'),/frame-ancestors 'none'/);assert.match(response.headers.get('strict-transport-security'),/max-age=31536000/);
+ assert.equal(response.headers.get('cache-control'),'private, no-store');assert.equal(response.headers.get('x-frame-options'),'DENY');assert.equal(response.headers.get('x-content-type-options'),'nosniff');assert.equal(response.headers.get('referrer-policy'),'same-origin');assert.match(response.headers.get('content-security-policy'),/frame-ancestors 'none'/);assert.match(response.headers.get('strict-transport-security'),/max-age=31536000/);
+});
+test('native sign-in pages preserve their form origin and accept same-origin password posts',()=>{
+ const {middleware}=load('middleware.ts');
+ for (const origin of ['http://localhost:33333','https://syakir.dev']) {
+  const page=middleware(new NextRequest(`${origin}/login`));
+  assert.equal(page.headers.get('referrer-policy'),'same-origin');
+  for(const action of ['signin','update']) {
+   const response=middleware(new NextRequest(`${origin}/api/auth/password/${action}`,{method:'POST',headers:{origin,'sec-fetch-site':'same-origin','content-type':'application/x-www-form-urlencoded'}}));
+   assert.equal(response.status,200);assert.equal(response.headers.get('location'),null);
+  }
+ }
+});
+test('opaque or cross-site form origins remain blocked and return to the login UI without reflecting credentials',()=>{
+ const {middleware}=load('middleware.ts');
+ for(const origin of ['null','https://evil.example']) {
+  const response=middleware(new NextRequest('https://syakir.dev/api/auth/password/signin',{method:'POST',headers:{origin,'content-type':'application/x-www-form-urlencoded'},body:'email=private&password=secret&next=https://evil.example'}));
+  assert.equal(response.status,303);assert.equal(response.headers.get('location'),'https://syakir.dev/login?error=forbidden_origin');
+  const json=middleware(new NextRequest('https://syakir.dev/api/auth/password/signin',{method:'POST',headers:{origin,'content-type':'application/json'}}));assert.equal(json.status,403);
+ }
+ const metadata=middleware(new NextRequest('https://syakir.dev/api/auth/password/signin',{method:'POST',headers:{origin:'https://syakir.dev','sec-fetch-site':'cross-site','content-type':'application/json'}}));assert.equal(metadata.status,403);
 });
 test('cross-site API writes are rejected while normal same-origin requests keep working',()=>{
  const {middleware}=load('middleware.ts');
